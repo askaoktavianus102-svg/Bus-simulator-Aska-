@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Bus & Truk Indonesia</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #222;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 800px;
+            max-height: 600px;
+            background-color: #333;
+            border: 4px solid #444;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Jalan Raya */
+        #road {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #444;
+            overflow: hidden;
+        }
+
+        .lane-line {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 40px;
+            background: #fff;
+            opacity: 0.7;
+        }
+
+        /* Kendaraan Pemain */
+        #player {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 110px;
+            background-color: #00bcd4;
+            border-radius: 8px;
+            transition: left 0.1s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        /* Detil Bus/Truk */
+        #player::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 5px;
+            width: 50px;
+            height: 25px;
+            background: #e0f7fa;
+            border-radius: 4px;
+        }
+
+        .wheel {
+            position: absolute;
+            width: 10px;
+            height: 20px;
+            background: #111;
+            border-radius: 3px;
+        }
+        .w-tl { top: 20px; left: -8px; }
+        .w-tr { top: 20px; right: -8px; }
+        .w-bl { bottom: 20px; left: -8px; }
+        .w-br { bottom: 20px; right: -8px; }
+
+        /* Rintangan / Kendaraan Lain */
+        .obstacle {
+            position: absolute;
+            width: 55px;
+            height: 90px;
+            background-color: #e91e63;
+            border-radius: 6px;
+        }
+
+        /* UI / Dashboard */
+        #dashboard {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            pointer-events: none;
+            z-index: 20;
+            border-left: 4px solid #00bcd4;
+        }
+
+        #score-val, #speed-val {
+            font-weight: bold;
+            color: #00bcd4;
+        }
+
+        /* Kontrol Android / HP */
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            z-index: 20;
+        }
+
+        .btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            background: rgba(0, 188, 212, 0.6);
+            border-color: #00bcd4;
+        }
+
+        /* Layar Game Over */
+        #game-over-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+        }
+
+        #game-over-screen h1 {
+            color: #ff5722;
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+
+        #restart-btn {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #00bcd4;
+            border: none;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+        }
+
+        #restart-btn:hover {
+            background: #0097a7;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="dashboard">
+            Jarak: <span id="score-val">0</span> m<br>
+            Kecepatan: <span id="speed-val">60</span> km/jam
+        </div>
+
+        <div id="road" id="road-lines"></div>
+
+        <div id="player">
+            <div class="wheel w-tl"></div>
+            <div class="wheel w-tr"></div>
+            <div class="wheel w-bl"></div>
+            <div class="wheel w-br"></div>
+        </div>
+
+        <div id="controls">
+            <div class="btn" id="btn-left">◀</div>
+            <div class="btn" id="btn-right">▶</div>
+        </div>
+
+        <div id="game-over-screen" id="go-screen">
+            <h1>KECELAKAAN!</h1>
+            <p>Bus/Truk Anda menabrak kendaraan lain.</p>
+            <p>Skor Akhir: <span id="final-score">0</span> meter</p>
+            <button id="restart-btn" onclick="resetGame()">Main Lagi</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const road = document.getElementById('road');
+        const scoreVal = document.getElementById('score-val');
+        const speedVal = document.getElementById('speed-val');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScore = document.getElementById('final-score');
+
+        let playerX = 50; // posisi persen (tengah)
+        let score = 0;
+        let speed = 60;
+        let isGameOver = false;
+        let obstacles = [];
+        let lineTimer = 0;
+        let obstacleTimer = 0;
+
+        // Sensitivitas Gerakan
+        const moveSpeed = 4;
+
+        // Input Keyboard (Untuk Laptop/PC)
+        let keys = { ArrowLeft: false, ArrowRight: false };
+        document.addEventListener('keydown', (e) => { if(e.key in keys) keys[e.key] = true; });
+        document.addEventListener('keyup', (e) => { if(e.key in keys) keys[e.key] = false; });
+
+        // Input Sentuh (Untuk HP/Android)
+        let touchLeft = false;
+        let touchRight = false;
+        
+        document.getElementById('btn-left').addEventListener('touchstart', () => touchLeft = true);
+        document.getElementById('btn-left').addEventListener('touchend', () => touchLeft = false);
+        document.getElementById('btn-right').addEventListener('touchstart', () => touchRight = true);
+        document.getElementById('btn-right').addEventListener('touchend', () => touchRight = false);
+
+        // Generasi Garis Jalan Bergerak
+        function createRowLines() {
+            lineTimer++;
+            if (lineTimer % 15 === 0) {
+                const line = document.createElement('div');
+                line.className = 'lane-line';
+                line.style.top = '-40px';
+                road.appendChild(line);
+                
+                // Gerakkan garis ke bawah
+                let pos = -40;
+                function moveLine() {
+                    if (isGameOver) return;
+                    pos += 5;
+                    line.style.top = pos + 'px';
+                    if (pos > 600) {
+                        line.remove();
+                    } else {
+                        requestAnimationFrame(moveLine);
+                    }
+                }
+                moveLine();
+            }
+        }
+
+        // Generasi Rintangan (Mobil Lain)
+        function generateObstacles() {
+            obstacleTimer++;
+            if (obstacleTimer % 100 === 0) {
+                const obs = document.createElement('div');
+                obs.className = 'obstacle';
+                
+                // Pengacakan Jalur (Kiri, Tengah, Kanan)
+                const lanes = [15, 45, 75];
+                const randomLane = lanes[Math.floor(Math.random() * lanes.length)];
+                obs.style.left = randomLane + '%';
+                obs.style.top = '-100px';
+                
+                // Warna acak kendaraan lain
+                const colors = ['#e91e63', '#4caf50', '#ffeb3b', '#9c27b0'];
+                obs.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+
+                road.appendChild(obs);
+                obstacles.push(obs);
+
+                let obsPos = -100;
+                function moveObs() {
+                    if (isGameOver) return;
+                    obsPos += 4; // Kecepatan rintangan mendatang
+                    obs.style.top = obsPos + 'px';
+
+                    // Deteksi Tabrakan
+                    if (detectCollision(player, obs)) {
+                        endGame();
+                        return;
+                    }
+
+                    if (obsPos > 600) {
+                        obs.remove();
+                        obstacles = obstacles.filter(o => o !== obs);
+                    } else {
+                        requestAnimationFrame(moveObs);
+                    }
+                }
+                moveObs();
+            }
+        }
+
+        // Fungsi Deteksi Tabrakan Sederhana
+        function detectCollision(rect1, rect2) {
+            const r1 = rect1.getBoundingClientRect();
+            const r2 = rect2.getBoundingClientRect();
+
+            return !(r1.right < r2.left || 
+                     r1.left > r2.right || 
+                     r1.bottom < r2.top || 
+                     r1.top > r2.bottom);
+        }
+
+        // Game Loop Utama
+        function update() {
+            if (isGameOver) return;
+
+            // Kontrol Pergerakan Pemain
+            if (keys.ArrowLeft || touchLeft) {
+                playerX = Math.max(5, playerX - moveSpeed);
+            }
+            if (keys.ArrowRight || touchRight) {
+                playerX = Math.min(85, playerX + moveSpeed);
+            }
+
+            player.style.left = playerX + '%';
+
+            // Naikkan skor seiring berjalannya waktu
+            score++;
+            scoreVal.innerText = Math.floor(score / 5);
+
+            createRowLines();
+            generateObstacles();
+
+            requestAnimationFrame(update);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            gameOverScreen.style.display = 'flex';
+            finalScore.innerText = Math.floor(score / 5);
+        }
+
+        function resetGame() {
+            // Hapus semua rintangan lama
+            obstacles.forEach(o => o.remove());
+            obstacles = [];
+            
+            // Setel ulang variabel
+            score = 0;
+            playerX = 50;
+            isGameOver = false;
+            gameOverScreen.style.display = 'none';
+            
+            // Mulai ulang loop
+            update();
+        }
+
+        // Jalankan game pertama kali
+        update();
+    </script>
+</body>
+</html>
